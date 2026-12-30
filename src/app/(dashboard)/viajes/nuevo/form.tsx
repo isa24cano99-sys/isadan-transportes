@@ -155,6 +155,7 @@ export default function ViajeForm({ terceros, vehicles, drivers, trip }: Props) 
     if (r.origin) setOriginText(r.origin)
     if (r.destination) setDestText(r.destination)
     if (r.freight_value != null) setFreight(String(r.freight_value))
+    if (r.weight_kg != null) setWeightKg(String(r.weight_kg))   // setter directo: no recalcula el flete
     if (r.manifest_auth) setRadicado(r.manifest_auth)
 
     // el resto son campos no controlados: se fijan por el DOM, sobrescribiendo lo que haya

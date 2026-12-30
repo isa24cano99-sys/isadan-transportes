@@ -138,6 +138,7 @@ export type ManifiestoParseResult = {
   freight_value:   number | null
   advance_amount:  number | null
   load_content:    string | null   // Producto (Mercancía transportada)
+  weight_kg:       number | null   // Cantidad de la remesa (en kilogramos)
   driver_id:       string | null
   tercero_id:      string | null
   vehicle_id:      string | null    // resuelto por placa
@@ -162,7 +163,7 @@ export type ManifiestoParseResult = {
 export async function parsearManifiestoTextoAction(texto: string): Promise<ManifiestoParseResult> {
   const vacio = (extra: Partial<ManifiestoParseResult>): ManifiestoParseResult => ({
     ok: false, manifest_number: null, manifest_auth: null, origin: null, destination: null,
-    load_date: null, freight_value: null, advance_amount: null, load_content: null,
+    load_date: null, freight_value: null, advance_amount: null, load_content: null, weight_kg: null,
     driver_id: null, tercero_id: null, vehicle_id: null,
     notes: '', conductor_texto: null, empresa_texto: null, placa_texto: null, driverEncontrado: false,
     terceroEncontrado: false, vehiculoEncontrado: false, terceroAmbiguo: false,
@@ -207,9 +208,13 @@ export async function parsearManifiestoTextoAction(texto: string): Promise<Manif
       .replace(/\s*(S\.?\s*A\.?\s*S\.?|LTDA\.?|E\.?\s*U\.?|S\.?\s*A\.?S?\.?)\s*\.?$/i, '')
       .replace(/[.,]/g, '').replace(/\s+/g, ' ').trim()
     if (core.length >= 3) {
+      // El portal manda el nombre SIN tildes ni Ñ ("ANTIOQUENA") y en terceros está con ellas
+      // ("ANTIOQUEÑA"): vocales y N se vuelven comodín de 1 carácter (_) en el ilike. Las
+      // consonantes siguen fijando el nombre y el match único protege de falsos positivos.
+      const patron = core.replace(/[%_]/g, '').replace(/[AEIOUNÁÉÍÓÚÜÑ]/gi, '_')
       const { data } = await supabase
         .from('terceros').select('id, razon_social')
-        .eq('es_cliente', true).ilike('razon_social', `%${core}%`).is('merged_into', null).limit(2)
+        .eq('es_cliente', true).ilike('razon_social', `%${patron}%`).is('merged_into', null).limit(2)
       if (data && data.length === 1) tercero_id = data[0].id
       else if (data && data.length > 1) terceroAmbiguo = true
     }
@@ -232,6 +237,7 @@ export async function parsearManifiestoTextoAction(texto: string): Promise<Manif
     freight_value:   valorPortalToNumber(m.valor_viaje),
     advance_amount:  valorPortalToNumber(m.valor_anticipo),
     load_content:    m.producto,
+    weight_kg:       m.cantidad_kg,
     driver_id,
     tercero_id,
     vehicle_id,
